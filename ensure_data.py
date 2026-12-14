@@ -19,6 +19,10 @@ Setup (one-time, on your machine):
     5. On Streamlit Cloud: app settings -> Secrets -> add
            PRISM_DATA_URL = "<that link>"
 
+    (Optional: with no PRISM_DATA_URL set, ensure_data falls back to
+    DEFAULT_DATA_URL, the upstream project's public prebuilt archive,
+    so a fresh fork deploys working with no data secret at all.)
+
 Every time your underlying data changes, re-run the pipeline, re-zip,
 upload as a NEW release (or replace the asset on the same release), and
 the next deploy/reboot will pick up the fresh copy automatically.
@@ -29,6 +33,17 @@ import zipfile
 
 import requests
 
+# Public prebuilt archive published with the upstream project. A fresh
+# fork/deploy has no release asset of its own and no PRISM_DATA_URL
+# secret configured, so fall back to this instead of stopping at the
+# first-boot setup error. Setting PRISM_DATA_URL (env var or Streamlit
+# secret) still overrides it -- point it at your own release asset once
+# you publish one.
+DEFAULT_DATA_URL = (
+    "https://github.com/beautifulpinkcandyfloss-max/project-prism"
+    "/releases/download/V1/processed_data.zip"
+)
+
 
 def _get_data_url() -> str:
     """Read PRISM_DATA_URL from any of the places it could legitimately
@@ -36,7 +51,8 @@ def _get_data_url() -> str:
     st.secrets[...], but only mirrors them as environment variables for
     some secret formats -- to be robust to both, check both sources, and
     also defer the streamlit import so this module is still usable
-    outside Streamlit (e.g. for local testing)."""
+    outside Streamlit (e.g. for local testing). Falls back to
+    DEFAULT_DATA_URL when neither source sets it."""
     url = os.environ.get("PRISM_DATA_URL", "").strip()
     if url:
         return url
@@ -45,7 +61,7 @@ def _get_data_url() -> str:
         url = st.secrets.get("PRISM_DATA_URL", "").strip()
     except Exception:
         url = ""
-    return url
+    return url or DEFAULT_DATA_URL
 
 
 MARKER_PATH = "processed_data/chroma_db"

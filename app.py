@@ -70,10 +70,30 @@ SOURCE_DISPLAY_NAMES = {key: ENTITIES[key]["display_name"] for key in SOURCE_KEY
 
 @st.cache_resource
 def get_genai_client():
-    if not os.environ.get("GEMINI_API_KEY") and not os.environ.get("GOOGLE_API_KEY"):
-        st.error("No GEMINI_API_KEY found. Add it to a .env file: GEMINI_API_KEY=your_key_here")
+    # Env vars cover local .env use; Streamlit Cloud secrets are only
+    # reliably exposed via st.secrets (they are not always mirrored as
+    # environment variables), so check both and pass the key explicitly.
+    api_key = (
+        os.environ.get("GEMINI_API_KEY", "").strip()
+        or os.environ.get("GOOGLE_API_KEY", "").strip()
+    )
+    if not api_key:
+        try:
+            api_key = (
+                st.secrets.get("GEMINI_API_KEY", "").strip()
+                or st.secrets.get("GOOGLE_API_KEY", "").strip()
+            )
+        except Exception:
+            api_key = ""
+    if not api_key:
+        st.error(
+            "No GEMINI_API_KEY found. Locally, add it to a .env file: "
+            "GEMINI_API_KEY=your_key_here. On Streamlit Cloud, add it under "
+            "the app's **Secrets** settings as GEMINI_API_KEY = \"your_key_here\", "
+            "then reboot the app."
+        )
         st.stop()
-    return genai.Client()
+    return genai.Client(api_key=api_key)
 
 
 @st.cache_resource
